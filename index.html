@@ -31,6 +31,8 @@
   .btn.gris{background:#757575}
   .stats{display:flex;justify-content:space-between;font-size:14px;margin-top:10px;color:#444}
   ul{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
+  #sugg li{background:#fff;font-size:16px;padding:10px 8px;cursor:pointer}
+  #sugg li:active{background:#c8e6c9}
   li{padding:6px 4px;border-bottom:1px solid #ddd;display:flex;justify-content:space-between}
   #fin{display:none;margin-top:10px;background:#fff;border:2px solid #1F4E79;border-radius:12px;padding:12px}
   #fin .num{font-size:30px;font-weight:800}
@@ -68,10 +70,22 @@
     </div>
   </div>
 
+  <div class="ligne" style="align-items:center">
+    <label for="course" style="font-size:15px">Recherche dans :</label>
+    <select id="course" style="font-size:16px;padding:8px;border-radius:8px;flex:1">
+      <option value="0">Toutes les courses</option>
+      <option value="1">Course 1 (9h-10h)</option>
+      <option value="2">Course 2 (11h-12h)</option>
+      <option value="3">Course 3 (13h30-14h30)</option>
+      <option value="4">Course 4 (15h30-16h30)</option>
+      <option value="5">Prépa</option>
+    </select>
+  </div>
   <div class="ligne">
-    <input id="manuel" type="number" inputmode="numeric" placeholder="N° si le QR ne passe pas">
+    <input id="manuel" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Sans QR : n° ou nom de l'élève">
     <button class="btn" id="manuelOk">Ajouter</button>
   </div>
+  <ul id="sugg"></ul>
 
   <div class="stats">
     <span>Envoyés : <b id="nbEnv">0</b></span>
@@ -10323,9 +10337,45 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     $("fin").style.display = "none"; setTimeout(function(){ pause = false; }, 800);
   };
   $("finAnnuler").onclick = function(){ $("fin").style.display = "none"; pause = false; bandeau("", "Annulé."); };
+  // ---------- saisie sans QR : numéro ou recherche par nom
+  function norm(x){ return String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(); }
+  function viderSugg(){ $("sugg").innerHTML = ""; }
+  // Course pour la recherche : choisie à la main (gardée sur le téléphone), sinon selon l'heure le jour de la course.
+  (function(){
+    var d = new Date(), choix = LS.getItem("essb_course");
+    if (d.getFullYear() === 2027 && d.getMonth() === 4 && d.getDate() === 10) {
+      var h = d.getHours() + d.getMinutes()/60;
+      choix = h < 10.5 ? "1" : h < 12.75 ? "2" : h < 15 ? "3" : "4";
+    }
+    $("course").value = choix || "0";
+  })();
+  $("course").onchange = function(){ LS.setItem("essb_course", $("course").value); chercher(); };
+  function chercher(){
+    var v = norm($("manuel").value.trim()); viderSugg();
+    var crs = Number($("course").value);
+    if (v.length < 2 || /^\d+$/.test(v)) return;
+    var mots = v.split(/\s+/), res = [];
+    Object.keys(eleves).forEach(function(n){
+      if (crs && Math.floor(Number(n)/1000) !== crs) return;
+      var e = eleves[n], txt = norm(e[0]+" "+e[1]+" "+e[2]);
+      if (mots.every(function(m){ return txt.indexOf(m) >= 0; })) res.push(n);
+    });
+    res.sort(function(a,b){ return (eleves[a][0]+eleves[a][1]).localeCompare(eleves[b][0]+eleves[b][1]); });
+    if (!res.length) { $("sugg").innerHTML = "<li>Aucun élève trouvé" + (crs ? " dans cette course (choisissez « Toutes les courses » si besoin)" : "") + "</li>"; return; }
+    res.slice(0, 8).forEach(function(n){
+      var e = eleves[n], li = document.createElement("li");
+      li.innerHTML = "<span><b>"+esc(e[0])+"</b> "+esc(e[1])+" · "+esc(e[2])+"</span><span>"+n+"</span>";
+      li.onclick = function(){ $("manuel").value = ""; viderSugg(); traiter(n); };
+      $("sugg").appendChild(li);
+    });
+    if (res.length > 8) { var li = document.createElement("li"); li.textContent = "… " + (res.length-8) + " autres : tapez plus de lettres"; $("sugg").appendChild(li); }
+  }
+  $("manuel").addEventListener("input", chercher);
   $("manuelOk").onclick = function(){
-    var v = $("manuel").value.trim(); $("manuel").value = "";
-    if (/^\d{4}$/.test(v)) traiter(v); else bandeau("err", "Numéro à 4 chiffres attendu.");
+    var v = $("manuel").value.trim();
+    if (/^\d{4}$/.test(v)) { $("manuel").value = ""; viderSugg(); traiter(v); }
+    else if (!Object.keys(eleves).length) bandeau("err", "Liste des élèves non chargée : vérifiez les Réglages et le réseau.");
+    else chercher();
   };
 
   // ---------- caméra et lecture des QR codes
