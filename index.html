@@ -83,8 +83,8 @@
   <div id="reglages">
     <b>Réglages</b>
     <label>Votre nom (apparaît dans le fichier)<input id="rProf"></label>
-    <label>Adresse du script Google (…/exec)<input id="rApi"></label>
-    <label>Code secret<input id="rCle"></label>
+    <label>Adresse du script Google (…/exec)<input id="rApi" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></label>
+    <label>Code secret (en MAJUSCULES)<input id="rCle" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false"></label>
     <div class="ligne"><button class="btn" id="rOk">Enregistrer</button></div>
     <p><small>Les scans non envoyés restent sur ce téléphone et partent dès que le réseau revient. Ne videz pas les données du navigateur pendant la course.</small></p>
   </div>
@@ -10212,7 +10212,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   $("lienReglages").onclick = function(e){ e.preventDefault(); montrerReglages(); };
   $("rOk").onclick = function(){
-    cfg.prof = $("rProf").value.trim(); cfg.api = $("rApi").value.trim(); cfg.cle = $("rCle").value.trim();
+    cfg.prof = $("rProf").value.trim(); cfg.api = $("rApi").value.trim(); cfg.cle = $("rCle").value.replace(/\s+/g,"").toUpperCase();
     LS.setItem("essb_prof", cfg.prof); LS.setItem("essb_api", cfg.api); LS.setItem("essb_cle", cfg.cle);
     $("reglages").style.display = "none"; chargerEleves();
   };
